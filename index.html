@@ -2,10 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>ブーストバトル（試作）</title>
-<meta name="claude:search" content="ロボット同士が1対1で戦う3D対戦アクションゲームの試作。左のスティックで動き、うつ・きる・ブーストの3つのボタンで射撃、格闘、ダッシュとジャンプを操作する。ロックオンとカメラは自動で、夜の未来都市のアリーナで戦う。アーケードのロボット対戦ゲームのような遊び。">
+<title>バトル3D（試作）</title>
+<meta name="claude:search" content="ロボット同士が1対1で戦う3D対戦アクションゲームの試作。左のスティックで動き、アタック・ブースト・ジャンプの3つのボタンで操作する。近いとソード、遠いとビームに自動で切り替わり、3つのステージで強くなる敵と戦う。ロックオンとカメラは自動で、夜の未来都市のアリーナで戦う。アーケードのロボット対戦ゲームのような遊び。">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/biz-udpgothic@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/dela-gothic-one@5/400.css">
 <style>
 :root{--c:#3ef0ff;--r:#ff3b5c;--g:#5cff8a;--y:#ffd23e;--ink:#eaf6ff}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -36,18 +37,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 #lock::after{top:auto;bottom:-12px}
 #lock i{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:14px;font-style:normal;font-size:13px;white-space:nowrap;text-shadow:0 0 4px #000,0 0 4px #000}
 #chance{position:absolute;left:0;top:0;transform:translate(-50%,-100%);margin-top:-52px;font-size:22px;color:var(--y);text-shadow:0 0 8px #000,0 0 14px #b07a00;display:none;white-space:nowrap}
+#pop{position:absolute;left:0;top:0;font-size:26px;color:#fff;text-shadow:0 0 10px #ff3ca8,0 0 4px #000;white-space:nowrap;display:none;pointer-events:none}
 #warn{position:absolute;top:70px;left:50%;transform:translateX(-50%);font-size:20px;color:#fff;background:rgba(220,20,50,.75);padding:6px 16px;border-radius:6px;display:none;white-space:nowrap}
 #tip{position:absolute;left:50%;top:max(58px,9vh);transform:translateX(-50%);font-size:16px;background:rgba(0,20,40,.7);border:1px solid rgba(255,255,255,.35);padding:6px 14px;border-radius:8px;display:none;white-space:nowrap;text-align:center}
 #center{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-size:clamp(40px,8vw,72px);text-shadow:0 0 14px var(--c),0 0 4px #000;white-space:nowrap}
 </style>
 <div class="hud" id="hud" style="display:none">
   <div class="hp me"><b>じぶん</b><div class="track"><div class="fill" id="hpP"></div></div></div>
-  <div class="hp en"><b>てき</b><div class="track"><div class="fill" id="hpE"></div></div></div>
+  <div class="hp en"><b id="enName">てき</b><div class="track"><div class="fill" id="hpE"></div></div></div>
   <div id="lock"><i id="lockTxt"></i></div>
   <div id="chance">チャンス！</div>
+  <div id="pop"></div>
   <div id="warn">ねらわれてる！ ダッシュで よけよう</div>
   <div id="center"></div>
-  <div id="tip">ブーストを おしつづけると とべる！ スティックを たおして ブーストで ダッシュ</div>
+  <div id="tip">ちかづくと アタックが ソードに！ ソードは 3ばいの いりょく</div>
   <div class="boostbox" id="boostBox">ブースト<div class="track"><div class="fill" id="boostFill"></div></div></div>
 </div>
 
@@ -58,10 +61,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 #stickHint{position:fixed;left:max(40px,env(safe-area-inset-left));bottom:max(40px,env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;border:3px dashed rgba(255,255,255,.3);display:grid;place-items:center;font-size:14px;color:rgba(255,255,255,.6);pointer-events:none;text-align:center}
 .btn{position:fixed;border-radius:50%;border:3px solid rgba(255,255,255,.7);display:grid;place-items:center;font-size:20px;text-shadow:0 0 4px #000;touch-action:none;box-shadow:0 0 16px rgba(0,0,0,.5),inset 0 0 18px rgba(255,255,255,.15)}
 .btn.on{transform:scale(.92);filter:brightness(1.5)}
-#bBoost{right:max(28px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));width:124px;height:124px;background:radial-gradient(circle at 40% 30%,rgba(255,220,90,.75),rgba(170,110,0,.75))}
-#bShoot{right:calc(max(28px,env(safe-area-inset-right)) + 146px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 8px);width:100px;height:100px;background:radial-gradient(circle at 40% 30%,rgba(90,230,255,.75),rgba(0,100,170,.75))}
-#bMelee{right:calc(max(28px,env(safe-area-inset-right)) + 12px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 144px);width:100px;height:100px;background:radial-gradient(circle at 40% 30%,rgba(255,120,190,.75),rgba(170,0,90,.75))}
-#bShoot .ring{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--y) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 58px,#000 59px);mask:radial-gradient(circle,transparent 58px,#000 59px)}
+#bAtk{right:max(28px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));width:128px;height:128px;background:radial-gradient(circle at 40% 30%,rgba(90,230,255,.8),rgba(0,100,170,.8));line-height:1.1;text-align:center}
+#bAtk small{display:block;font-size:15px;opacity:.9}
+#bAtk.sword{background:radial-gradient(circle at 40% 30%,rgba(255,120,190,.85),rgba(170,0,90,.85));box-shadow:0 0 22px rgba(255,80,170,.7)}
+#bBoost{right:calc(max(28px,env(safe-area-inset-right)) + 148px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 4px);width:104px;height:104px;background:radial-gradient(circle at 40% 30%,rgba(255,220,90,.75),rgba(170,110,0,.75))}
+#bJump{right:calc(max(28px,env(safe-area-inset-right)) + 14px);bottom:calc(max(28px,env(safe-area-inset-bottom)) + 148px);width:100px;height:100px;background:radial-gradient(circle at 40% 30%,rgba(140,255,150,.75),rgba(20,130,600,.75))}
+#bAtk .ring{position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--y) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 62px,#000 63px);mask:radial-gradient(circle,transparent 62px,#000 63px)}
 #ammo{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:14px;letter-spacing:2px;color:#9ff;white-space:nowrap}
 #ctrl{display:none}
 </style>
@@ -69,14 +74,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="stickZone"></div>
   <div id="stickHint">ここを<br>さわって<br>うごく</div>
   <div id="stickBase"><div id="stickKnob"></div></div>
-  <div class="btn" id="bShoot"><div class="ring"></div><span id="ammo"></span>うつ</div>
-  <div class="btn" id="bMelee">きる</div>
+  <div class="btn" id="bAtk"><div class="ring"></div><span id="ammo"></span><div>アタック<small id="atkKind">ビーム</small></div></div>
   <div class="btn" id="bBoost">ブースト</div>
+  <div class="btn" id="bJump">ジャンプ</div>
 </div>
 
 <style>
 .ov{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(5,10,30,.55),rgba(0,0,0,.85));padding:20px;overflow:auto}
 .panel{max-width:760px;width:100%;text-align:center}
+.logo{display:block;width:min(600px,92%);margin:0 auto -4px;overflow:visible}
 .panel h1{font-size:clamp(40px,7vw,68px);margin:0;line-height:1.05;color:#fff;text-shadow:0 0 18px var(--c),0 0 40px #0a6cff;letter-spacing:.04em}
 .panel .sub{color:var(--c);font-size:16px;margin:6px 0 18px}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 20px;text-align:left}
@@ -90,13 +96,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .note{font-size:13px;opacity:.65;margin-top:14px}
 #result h1{font-size:clamp(56px,11vw,100px)}
 @media (max-height:500px){
-#bBoost{width:92px;height:92px;font-size:16px;right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
-#bShoot{width:76px;height:76px;font-size:16px;right:calc(max(18px,env(safe-area-inset-right)) + 104px);bottom:max(14px,env(safe-area-inset-bottom))}
-#bMelee{width:76px;height:76px;font-size:16px;right:calc(max(18px,env(safe-area-inset-right)) + 8px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px)}
-#bShoot .ring{-webkit-mask:radial-gradient(circle,transparent 42px,#000 43px);mask:radial-gradient(circle,transparent 42px,#000 43px)}
+#bAtk{width:96px;height:96px;font-size:16px;right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}#bAtk small{font-size:12px}
+#bBoost{width:78px;height:78px;font-size:15px;right:calc(max(18px,env(safe-area-inset-right)) + 108px);bottom:max(14px,env(safe-area-inset-bottom))}
+#bJump{width:76px;height:76px;font-size:15px;right:calc(max(18px,env(safe-area-inset-right)) + 10px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 108px)}
+#bAtk .ring{-webkit-mask:radial-gradient(circle,transparent 46px,#000 47px);mask:radial-gradient(circle,transparent 46px,#000 47px)}
 #stickHint{width:100px;height:100px;left:max(24px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));font-size:12px}
 .hp b{font-size:12px}.track{height:12px}.boostbox{font-size:12px;width:min(30vw,300px)}.boostbox .track{height:10px}
-.panel h1{font-size:38px}.panel .sub{margin:2px 0 8px;font-size:13px}.how{gap:6px;margin-bottom:10px}.how div{font-size:12px;padding:6px 8px}.how em{font-size:14px}
+.logo{width:min(420px,70%)}.panel h1{font-size:38px}.panel .sub{margin:2px 0 8px;font-size:13px}.how{gap:6px;margin-bottom:10px}.how div{font-size:12px;padding:6px 8px}.how em{font-size:14px}
 .big{min-height:46px;font-size:19px;min-width:140px}.note{font-size:11px;margin-top:8px}
 #tip{font-size:12px;top:46px}#center{font-size:34px}#warn{font-size:14px;top:50px}
 }
@@ -105,19 +111,33 @@ button{font:inherit;color:inherit;cursor:pointer}
 </style>
 <div class="ov" id="title">
   <div class="panel">
-    <h1>ブーストバトル</h1>
-    <div class="sub">しさくばん ・ 1たい1</div>
+    <svg class="logo" viewBox="0 0 640 210" role="img" aria-label="バトル3D">
+      <defs>
+        <linearGradient id="lgM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#bfefff"/><stop offset=".52" stop-color="#3a8fc4"/><stop offset=".75" stop-color="#9fe6ff"/><stop offset="1" stop-color="#e9fbff"/></linearGradient>
+        <linearGradient id="lgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".48" stop-color="#ffb21e"/><stop offset=".54" stop-color="#e2420e"/><stop offset="1" stop-color="#ff8a2a"/></linearGradient>
+        <filter id="lgG" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="7"/></filter>
+      </defs>
+      <g fill="#3ef0ff" opacity=".85"><rect x="18" y="62" width="120" height="5"/><rect x="40" y="96" width="70" height="4"/><rect x="8" y="128" width="96" height="5"/><rect x="520" y="150" width="110" height="5"/><rect x="560" y="176" width="64" height="4"/></g>
+      <g transform="translate(320 138) skewX(-12)" text-anchor="middle" font-family="'Dela Gothic One','BIZ UDPGothic',sans-serif" font-size="118">
+        <text filter="url(#lgG)" fill="#1a8cff" opacity=".9">バトル<tspan fill="#ff5a1a">3D</tspan></text>
+        <text fill="none" stroke="#04101f" stroke-width="20" stroke-linejoin="round">バトル3D</text>
+        <text fill="none" stroke="#3ef0ff" stroke-width="7" stroke-linejoin="round">バトル<tspan stroke="#ffcf3e">3D</tspan></text>
+        <text fill="url(#lgM)">バトル<tspan fill="url(#lgF)">3D</tspan></text>
+      </g>
+      <g transform="translate(320 188) skewX(-12)" text-anchor="middle" font-family="'BIZ UDPGothic',sans-serif" font-size="20" fill="#9ff" letter-spacing="6"><text>ROBOT BOOST VERSUS</text></g>
+    </svg>
+    <div class="sub">しさくばん ・ 1たい1 ・ 3ステージ</div>
     <div class="how">
       <div><em class="k4">ひだり スティック</em>うごく。うえで ちかづく、よこで まわりこむ</div>
-      <div><em class="k1">うつ</em>ビームを うつ。ながおしで チャージ</div>
-      <div><em class="k2">きる</em>ちかいと とびこんで きる。れんだで 3かい</div>
-      <div><em class="k3">ブースト</em>おしながら うごくと ダッシュ。うごかないと ジャンプ</div>
+      <div><em class="k2">アタック</em>ちかいと <b class="k2">ソード</b>、とおいと <b class="k1">ビーム</b>。ながおしで チャージ</div>
+      <div><em class="k3">ブースト</em>スティックの むきに ダッシュ。ビームを よける</div>
+      <div><em class="k4">ジャンプ</em>おしつづけると そらへ のぼる</div>
     </div>
     <div class="row">
       <button class="big" id="goEasy">やさしい</button>
       <button class="big alt" id="goNorm">ふつう</button>
     </div>
-    <div class="note">ちゃくちすると ブーストが もどる ・ ダッシュした しゅんかん、てきの ビームは おいかけて こなくなる<br>キーボード：WASD うごく ／ J うつ ／ K きる ／ スペース ブースト</div>
+    <div class="note"><b class="k2">ソードは ビームの 3ばいの いりょく。とびこむ あいだは ビームを はじく！</b><br>ちゃくちすると ブーストが もどる ・ ダッシュした しゅんかん、てきの ビームは おいかけて こなくなる<br>キーボード：WASD うごく ／ J アタック ／ L ブースト ／ スペース・K ジャンプ</div>
   </div>
 </div>
 <div class="ov" id="result" style="display:none">
@@ -125,7 +145,8 @@ button{font:inherit;color:inherit;cursor:pointer}
     <h1 id="resTxt">かち！</h1>
     <div class="sub" id="resSub"></div>
     <div class="row">
-      <button class="big" id="again">もういちど</button>
+      <button class="big alt" id="retry" style="display:none">このステージから</button>
+      <button class="big" id="again">さいしょから</button>
       <button class="big gray" id="toTitle">タイトルへ</button>
     </div>
   </div>
@@ -145,10 +166,13 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const $=id=>document.getElementById(id);
 const ARENA=72,RED=48,MELEE=20,WALK=10,DASH=27,RISE=13,GRAV=32;
-const DIFF={
-  easy:{dash:.22,evade:.2,shot:2.8,melee:6,combo:.35,hp:450,name:'やさしい'},
-  norm:{dash:.4,evade:.5,shot:1.7,melee:4,combo:.8,hp:600,name:'ふつう'}
-};
+const DIFF={easy:{k:.7,dmg:.7,name:'やさしい'},norm:{k:1,dmg:1,name:'ふつう'}};
+// ステージごとの てき（k=むずかしさ倍率で ちょうせい）
+const STAGES=[
+  {name:'ステージ1',en:'ガード ロボ',hp:420,dash:.25,evade:.25,shot:2.4,melee:5,combo:.4,walk:1,dmg:1},
+  {name:'ステージ2',en:'ストライカー',hp:560,dash:.45,evade:.5,shot:1.7,melee:3.5,combo:.7,walk:1.15,dmg:1.1},
+  {name:'ステージ3',en:'クリムゾン キング',hp:760,dash:.6,evade:.72,shot:1.2,melee:2.4,combo:1,walk:1.3,dmg:1.25}
+];
 
 // ---------- renderer ----------
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
@@ -256,7 +280,13 @@ function makeRobot(o){
 }
 
 const roboP=makeRobot({body:'#aab6c4',dark:'#39424f',acc:'#1aa6c9',line:'#5d6b7c',mark:'#ffb21e',glow:0x3ef0ff,flame:0x58c8ff,saber:0x6ff8ff});
-const roboE=makeRobot({body:'#7d1d2c',dark:'#1e1c24',acc:'#2a2a33',line:'#3a0b14',mark:'#ff7a1a',glow:0xff7a1a,flame:0xff7a3a,saber:0xff4fa8});
+const roboEs=[
+  makeRobot({body:'#5a6b3a',dark:'#1f241a',acc:'#c9a52a',line:'#2b3318',mark:'#ffd23e',glow:0xffd23e,flame:0xffb04a,saber:0xffe066}),
+  makeRobot({body:'#4a2a7d',dark:'#1a1626',acc:'#2fd3c0',line:'#22123d',mark:'#2fd3c0',glow:0xb06bff,flame:0xb06bff,saber:0xd06bff}),
+  makeRobot({body:'#7d1d2c',dark:'#141218',acc:'#c9a44a',line:'#3a0b14',mark:'#ff7a1a',glow:0xff3a2a,flame:0xff7a3a,saber:0xff4fa8})];
+roboEs[2].g.scale.setScalar(1.15);
+const roboE=roboEs[0];
+function showEnemy(i){roboEs.forEach((r,j)=>{r.g.visible=j===i;r.shadow.visible=j===i});enemy.r=roboEs[i]}
 
 function makeEnt(isP,r){return{isP,r,pos:new THREE.Vector3(),vy:0,vh:new THREE.Vector3(),yaw:0,hp:600,max:600,boost:100,ground:true,air:0,lag:0,over:false,st:'n',stT:0,inv:0,ammo:5,rl:0,cd:0,charge:0,mph:'',slT:0,step:0,hitDone:false,hitOk:false,queued:false,dashing:false,boosting:false,anim:0,shootAnim:0,dead:false,deadT:0,boom2:false,mdir:new THREE.Vector3(0,0,1)}}
 const player=makeEnt(true,roboP),enemy=makeEnt(false,roboE);
@@ -278,11 +308,17 @@ let ac,nbuf;
 function initAudio(){try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}ac.resume()}catch(e){ac=null}}
 function tone(f1,f2,dur,type,vol){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}
 function noise(dur,vol,f){const t=ac.currentTime,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;fl.type='bandpass';fl.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl).connect(g).connect(ac.destination);s.start(t);s.stop(t+dur+.02)}
+function whoosh(dur,vol){const t=ac.currentTime,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;fl.type='bandpass';fl.Q.value=1.4;
+  fl.frequency.setValueAtTime(500,t);fl.frequency.exponentialRampToValueAtTime(3800,t+dur*.55);fl.frequency.exponentialRampToValueAtTime(1200,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.45);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl).connect(g).connect(ac.destination);s.start(t);s.stop(t+dur+.02)}
+function zaku(q){const t=ac.currentTime,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;fl.type='lowpass';fl.frequency.setValueAtTime(5000,t);fl.frequency.exponentialRampToValueAtTime(700,t+.12);
+  g.gain.setValueAtTime(.5*q,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);s.connect(fl).connect(g).connect(ac.destination);s.start(t);s.stop(t+.2);tone(180,55,.14,'triangle',.25*q)}
 function sfx(n,q=1){if(!ac)return;try{switch(n){
   case'shot':tone(1500,260,.16,'square',.06*q);break;
   case'big':tone(700,70,.55,'sawtooth',.1*q);noise(.4,.2*q,600);break;
   case'hit':noise(.22,.35*q,1400);tone(220,50,.2,'square',.08*q);break;
-  case'slash':noise(.18,.22*q,3200);break;
+  case'slash':whoosh(.22,.3*q);break;
+  case'zaku':zaku(q);break;
   case'boost':noise(.16,.12*q,900);break;
   case'land':tone(130,55,.12,'sine',.18*q);break;
   case'boom':noise(1.2,.6,300);tone(90,30,1,'sawtooth',.2);break;
@@ -298,24 +334,25 @@ const matBE=new THREE.MeshBasicMaterial({color:new THREE.Color(0xff8a3a).multipl
 const tmp=new THREE.Vector3(),tmp2=new THREE.Vector3(),tmp3=new THREE.Vector3();
 const center=(e,out)=>out.set(e.pos.x,e.pos.y+3,e.pos.z);
 let tipShown=false;
-const game={phase:'title',t:0,diff:'easy',shake:0,rt:0,et:0,win:false,time:0};
+const game={stage:0,phase:'title',t:0,diff:'easy',shake:0,rt:0,et:0,win:false,time:0};
 
 function fire(e,o,big){
   e.yaw=Math.atan2(o.pos.x-e.pos.x,o.pos.z-e.pos.z);
   e.r.armR.rotation.x=-Math.PI/2;e.r.g.position.copy(e.pos);e.r.g.rotation.y=e.yaw;e.r.g.updateMatrixWorld(true);
   const p=e.r.muzzle.getWorldPosition(new THREE.Vector3());
-  const v=center(o,new THREE.Vector3()).sub(p).normalize().multiplyScalar(big?58:78);
+  const v=center(o,new THREE.Vector3()).sub(p).normalize().multiplyScalar(big?55:66);
   const red=e.pos.distanceTo(o.pos)<RED;
   const m=new THREE.Mesh(big?geoBig:geoBeam,e.isP?matBP:matBE);m.position.copy(p);scene.add(m);
-  bullets.push({m,p,v,o:e,t:o,hom:red?(big?.9:.55):0,turn:big?2.6:3.2,dmg:big?110:70,down:big,r:big?1.6:.7,life:2.4,seen:false});
+  const dm=e.isP?1:STAGES[game.stage].dmg*DIFF[game.diff].dmg;
+  bullets.push({m,p,v,o:e,t:o,hom:red?(big?.5:.28):0,turn:big?2.4:2.2,dmg:Math.round((big?75:35)*dm),down:big,r:big?1.6:.45,life:2.4,seen:false});
   if(!big)e.ammo--;e.cd=big?.6:.32;e.shootAnim=.35;
   sparks(p,6,e.isP?0x6ff8ff:0xff8a3a,8);sfx(big?'big':'shot',e.isP?1:.6);
 }
 function cutHoming(e){for(const b of bullets)if(b.t===e)b.hom=0}
-function hit(t,dmg,down,from){
+function hit(t,dmg,down,from,sword){
   if(t.dead||t.inv>0||t.st==='down')return false;
   t.hp=Math.max(0,t.hp-dmg);
-  sparks(center(t,new THREE.Vector3()),20,0xffd080);sfx('hit',t.isP?1:.8);game.shake=Math.max(game.shake,t.isP?.6:.3);
+  sparks(center(t,new THREE.Vector3()),sword?30:20,sword?0xff9ad8:0xffd080,sword?20:16);sfx(sword?'zaku':'hit',t.isP?1:.8);game.shake=Math.max(game.shake,t.isP?.6:.3);
   const k=new THREE.Vector3(t.pos.x-from.x,0,t.pos.z-from.z);if(k.lengthSq()<1e-4)k.set(0,0,1);k.normalize();
   t.lag=0;t.r.saber.visible=false;
   if(t.hp<=0){t.st='down';t.stT=99;t.vh.copy(k).multiplyScalar(14);t.vy=10;die(t);return true}
@@ -332,15 +369,15 @@ function startMelee(e,dist){
   e.boost=Math.max(0,e.boost-10);
 }
 function meleeUpd(e,o,inp,dt,dist){
-  if(inp.mP)e.queued=true;
+  if(inp.aP)e.queued=true;
   e.vy=0;
   if(e.mph==='lunge'){
-    e.stT-=dt;const dx=o.pos.x-e.pos.x,dy=o.pos.y-e.pos.y,dz=o.pos.z-e.pos.z,L=Math.hypot(dx,dy,dz)||1,sp=34;
+    e.stT-=dt;const dx=o.pos.x-e.pos.x,dy=o.pos.y-e.pos.y,dz=o.pos.z-e.pos.z,L=Math.hypot(dx,dy,dz)||1,sp=38;
     e.vh.set(dx/L*sp,0,dz/L*sp);e.vy=dy/L*sp;e.boost=Math.max(0,e.boost-12*dt);
     if(L<3.4||e.stT<=0){e.mph='slash';e.slT=.36;e.hitDone=false;e.vh.set(0,0,0);e.vy=0;sfx('slash',e.isP?1:.6)}
   }else{
     e.slT-=dt;e.vh.multiplyScalar(Math.exp(-10*dt));
-    if(!e.hitDone&&e.slT<.2){e.hitDone=true;if(dist<4.8&&hit(o,[0,55,55,85][e.step],e.step===3,e.pos))e.hitOk=true}
+    if(!e.hitDone&&e.slT<.2){e.hitDone=true;const sm=e.isP?1:STAGES[game.stage].dmg*DIFF[game.diff].dmg;if(dist<5.2&&hit(o,Math.round([0,70,70,120][e.step]*sm),e.step===3,e.pos,true)){e.hitOk=true;if(e.isP){popup(e.step===3?'3れんげき！':e.step+'ヒット');e.boost=Math.min(100,e.boost+25)}}}
     if(e.slT<=0){if(e.queued&&e.hitOk&&e.step<3&&!o.dead){e.step++;e.queued=false;e.hitOk=false;e.mph='lunge';e.stT=.2}
       else{e.st='n';e.r.saber.visible=false}}
   }
@@ -359,22 +396,25 @@ function updEnt(e,o,inp,dt){
     if(e.lag>0){e.lag-=dt;e.vh.set(0,0,0);if(e.lag<=0){e.boost=100;e.over=false}}
     else{
       const d=inp.dir,has=d.lengthSq()>.04;
-      if(inp.bP&&e.boost>6&&!e.over){e.boost-=6;cutHoming(e);if(e.ground&&d.lengthSq()<=.04){e.vy=Math.max(e.vy,11)}sfx('boost',e.isP?1:.5);
+      if(inp.jP&&e.boost>4&&!e.over&&e.ground){e.vy=Math.max(e.vy,12);e.boost-=4;sfx('boost',e.isP?.6:.3)}
+      if(inp.bP&&e.boost>6&&!e.over){e.boost-=6;cutHoming(e);sfx('boost',e.isP?1:.5);
         tmp.set(-Math.sin(e.yaw),0,-Math.cos(e.yaw));for(let i=0;i<8;i++)spawn(tmp2.copy(e.pos).addScaledVector(tmp,1.4).setY(e.pos.y+2.6),new THREE.Vector3(R(-4,4),R(-2,4),R(-4,4)).addScaledVector(tmp,8),e.isP?0x58c8ff:0xff7a3a,.35,.7)}
-      if(inp.b&&e.boost>0&&!e.over){
+      const wk=e.isP?1:STAGES[game.stage].walk;
+      if((inp.b||inp.j)&&e.boost>0&&!e.over){
         e.boosting=true;grav=false;
-        if(has){e.dashing=true;e.vh.copy(d).setLength(DASH*Math.min(1,d.length()*1.25));e.vy+=(0-e.vy)*Math.min(1,8*dt);e.boost-=30*dt;e.mdir.copy(d)}
-        else{e.vy=RISE;e.vh.multiplyScalar(Math.exp(-3*dt));e.boost-=26*dt}
+        if(inp.b){e.dashing=true;if(has)e.mdir.copy(d).normalize();else if(inp.bP)e.mdir.set(o.pos.x-e.pos.x,0,o.pos.z-e.pos.z).normalize();
+          e.vh.copy(e.mdir).multiplyScalar(DASH*wk);e.boost-=30*dt;if(!inp.j)e.vy+=(0-e.vy)*Math.min(1,8*dt)}
+        else{e.vh.lerp(tmp2.copy(d).multiplyScalar(9),Math.min(1,3*dt))}
+        if(inp.j){e.vy=RISE;e.boost-=(inp.b?14:26)*dt}
         if(e.boost<=0){e.boost=0;e.over=true}
-      }else if(e.ground){e.vh.copy(d).multiplyScalar(WALK);e.boost=Math.min(100,e.boost+120*dt)}
+      }else if(e.ground){e.vh.copy(d).multiplyScalar(WALK*(e.isP?1:STAGES[game.stage].walk));e.boost=Math.min(100,e.boost+120*dt)}
       else{tmp2.copy(d).multiplyScalar(7);e.vh.lerp(tmp2,Math.min(1,1.5*dt))}
-      if(inp.sP&&e.ammo>0&&e.cd<=0)fire(e,o,false);
-      if(inp.s)e.charge+=dt;
-      if(inp.sR){if(e.charge>=1)fire(e,o,true);e.charge=0}
-      if(inp.mP&&!o.dead)startMelee(e,dist);
+      if(inp.aP&&!o.dead){if(dist<MELEE)startMelee(e,dist);else if(e.ammo>0&&e.cd<=0)fire(e,o,false)}
+      if(inp.a&&dist>=MELEE)e.charge+=dt;else if(!inp.aR)e.charge=0;
+      if(inp.aR){if(e.charge>=1&&dist>=MELEE)fire(e,o,true);e.charge=0}
     }
   }
-  if(!inp.s&&!inp.sR)e.charge=0;
+  if(!inp.a&&!inp.aR)e.charge=0;
   if(grav)e.vy=Math.max(-45,e.vy-GRAV*dt);
   e.pos.x+=e.vh.x*dt;e.pos.z+=e.vh.z*dt;e.pos.y+=e.vy*dt;
   if(e.pos.y<=0){e.pos.y=0;if(e.vy<0)e.vy=0;
@@ -395,7 +435,9 @@ function updBullets(dt){
     b.p.addScaledVector(b.v,dt);b.m.position.copy(b.p);b.m.lookAt(tmp.copy(b.p).add(b.v));
     let gone=b.life<=0||Math.hypot(b.p.x,b.p.z)>ARENA+25;
     if(b.p.y<0){gone=true;sparks(tmp.copy(b.p).setY(.2),6,b.o.isP?0x6ff8ff:0xff8a3a,8)}
-    if(!gone&&!b.t.dead&&b.t.inv<=0&&center(b.t,tmp).distanceTo(b.p)<b.r+1.5){if(hit(b.t,b.dmg,b.down,b.o.pos))gone=true}
+    if(!gone&&!b.t.dead&&b.t.inv<=0&&center(b.t,tmp).distanceTo(b.p)<b.r+1.15){
+      if(b.t.st==='melee'&&b.t.mph==='lunge'){gone=true;sparks(b.p,14,0xff8fd0,14);sfx('slash',.5);if(b.t.isP)popup('はじいた！')}
+      else if(hit(b.t,b.dmg,b.down,b.o.pos))gone=true}
     if(gone){scene.remove(b.m);bullets.splice(i,1)}}
 }
 
@@ -457,8 +499,8 @@ function updCam(dt){
 function titleCam(){const a=game.t*.15;camera.position.set(Math.sin(a)*24,7,Math.cos(a)*24);camera.lookAt(0,3,0);camera.updateMatrixWorld()}
 
 // ---------- input ----------
-const blank=()=>({dir:new THREE.Vector3(),b:false,bP:false,s:false,sP:false,sR:false,mP:false});
-const btn={s:{d:false,p:false,r:false},m:{d:false,p:false,r:false},b:{d:false,p:false,r:false}};
+const blank=()=>({dir:new THREE.Vector3(),b:false,bP:false,j:false,jP:false,a:false,aP:false,aR:false});
+const btn={a:{d:false,p:false,r:false},j:{d:false,p:false,r:false},b:{d:false,p:false,r:false}};
 const press=k=>{const o=btn[k];if(!o.d){o.d=true;o.p=true}},release=k=>{const o=btn[k];if(o.d){o.d=false;o.r=true}};
 const stick={x:0,y:0,id:null,ox:0,oy:0};
 const keys={};
@@ -467,10 +509,10 @@ function playerInput(){
   if(keys.KeyA||keys.ArrowLeft)sx-=1;if(keys.KeyD||keys.ArrowRight)sx+=1;if(keys.KeyW||keys.ArrowUp)sy-=1;if(keys.KeyS||keys.ArrowDown)sy+=1;
   camera.getWorldDirection(tmp3);tmp3.y=0;if(tmp3.lengthSq()<1e-4)tmp3.set(0,0,-1);tmp3.normalize();
   i.dir.set(-tmp3.z*sx+tmp3.x*-sy,0,tmp3.x*sx+tmp3.z*-sy);if(i.dir.length()>1)i.dir.normalize();
-  i.b=btn.b.d;i.bP=btn.b.p;i.s=btn.s.d;i.sP=btn.s.p;i.sR=btn.s.r;i.mP=btn.m.p;return i;
+  i.b=btn.b.d;i.bP=btn.b.p;i.j=btn.j.d;i.jP=btn.j.p;i.a=btn.a.d;i.aP=btn.a.p;i.aR=btn.a.r;return i;
 }
 function clearEdges(){for(const k in btn){btn[k].p=false;btn[k].r=false}}
-const KM={KeyJ:'s',KeyK:'m',Space:'b',KeyL:'b'};
+const KM={KeyJ:'a',KeyL:'b',ShiftLeft:'b',Space:'j',KeyK:'j'};
 addEventListener('keydown',e=>{keys[e.code]=true;if(KM[e.code]){press(KM[e.code]);e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=false;if(KM[e.code])release(KM[e.code])});
 const zone=$('stickZone'),base=$('stickBase'),knob=$('stickKnob');
@@ -479,7 +521,7 @@ function moveStick(e){let dx=e.clientX-stick.ox,dy=e.clientY-stick.oy;const L=Ma
 zone.addEventListener('pointermove',e=>{if(e.pointerId===stick.id)moveStick(e)});
 const endStick=e=>{if(e.pointerId!==stick.id)return;stick.id=null;stick.x=stick.y=0;base.style.display='none';knob.style.transform=''};
 zone.addEventListener('pointerup',endStick);zone.addEventListener('pointercancel',endStick);
-for(const[id,k]of[['bShoot','s'],['bMelee','m'],['bBoost','b']]){const el=$(id);
+for(const[id,k]of[['bAtk','a'],['bBoost','b'],['bJump','j']]){const el=$(id);
   el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);press(k);el.classList.add('on');initAudio();e.preventDefault()});
   const up=()=>{release(k);el.classList.remove('on')};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up)}
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -491,59 +533,65 @@ document.addEventListener('contextmenu',e=>e.preventDefault());
 // ---------- AI ----------
 const ai={t:0,mode:'walk',strafe:1,app:0,shotT:2,meleeT:3,wasB:false};
 function aiInput(e,p,dt){
-  const i=blank(),D=DIFF[game.diff];if(e.dead||p.dead)return i;
+  const i=blank(),S=STAGES[game.stage],K=DIFF[game.diff].k,D={dash:S.dash*K,evade:S.evade*K,shot:S.shot/K,melee:S.melee/K,combo:S.combo*K};if(e.dead||p.dead)return i;
   ai.t-=dt;ai.shotT-=dt;ai.meleeT-=dt;
   const dx=p.pos.x-e.pos.x,dz=p.pos.z-e.pos.z,L=Math.hypot(dx,dz)||1,fx=dx/L,fz=dz/L,dist=e.pos.distanceTo(p.pos);
   if(ai.t<=0){ai.t=R(.5,1.2);if(Math.random()<.4)ai.strafe*=-1;ai.app=dist>34?1:dist<15?-.8:R(-.4,.4);
     if(ai.mode==='land'){if(e.ground&&e.lag<=0&&e.boost>95)ai.mode='walk'}
     else{const r=Math.random();ai.mode=e.boost<30?'land':r<D.dash?'dash':r<D.dash+.15?'jump':'walk'}}
   if(ai.mode!=='land'&&e.boost<22)ai.mode='land';
-  for(const b of bullets)if(b.t===e&&b.hom>0&&!b.seen){b.seen=true;if(Math.random()<D.evade&&e.boost>15&&!e.over){ai.mode='dash';ai.t=.45;ai.strafe=Math.random()<.5?1:-1;ai.app=0;i.bP=true}}
+  for(const b of bullets)if(b.t===e&&b.hom>0&&!b.seen){b.seen=true;if(Math.random()<D.evade&&e.boost>15&&!e.over){ai.mode='dash';ai.t=.45;ai.strafe=Math.random()<.5?1:-1;ai.app=0;i.bP=true;ai.wasB=false}}
   i.dir.set(-fz*ai.strafe+fx*ai.app,0,fx*ai.strafe+fz*ai.app);if(i.dir.length()>1)i.dir.normalize();
   if(ai.mode==='dash'){i.b=true;if(!ai.wasB)i.bP=true}
-  else if(ai.mode==='jump'){i.b=true;i.dir.set(0,0,0);if(!ai.wasB)i.bP=true}
+  else if(ai.mode==='jump'){i.j=true;if(e.ground)i.jP=true}
   ai.wasB=i.b;
   if(p.lag>.1&&ai.shotT>.5&&Math.random()<dt*2)ai.shotT=0;
-  if(ai.shotT<=0&&dist<RED+6&&e.st==='n'&&e.lag<=0){i.sP=true;ai.shotT=D.shot*R(.7,1.5)}
-  if(ai.meleeT<=0&&dist<13&&e.st==='n'&&e.lag<=0){i.mP=true;ai.meleeT=D.melee*R(.7,1.7)}
-  if(e.st==='melee'&&e.mph==='slash'&&Math.random()<D.combo*dt*8)i.mP=true;
+  if(ai.shotT<=0&&dist>=MELEE&&dist<RED+6&&e.st==='n'&&e.lag<=0){i.aP=true;ai.shotT=D.shot*R(.7,1.5)}
+  if(ai.meleeT<=0&&dist<MELEE-4&&e.st==='n'&&e.lag<=0){i.aP=true;ai.meleeT=D.melee*R(.7,1.7)}
+  if(e.st==='melee'&&e.mph==='slash'&&Math.random()<D.combo*dt*8)i.aP=true;
   return i;
 }
 
 // ---------- HUD ----------
+let popT=0;function popup(t){const pp=$('pop');pp.textContent=t;popT=1.1}
 const lock=$('lock'),lockTxt=$('lockTxt'),chance=$('chance'),warn=$('warn');
 function hud(){
   $('hpP').style.width=player.hp/player.max*100+'%';$('hpE').style.width=enemy.hp/enemy.max*100+'%';
   $('boostFill').style.width=player.boost+'%';$('boostBox').classList.toggle('over',player.over);
   $('ammo').textContent='●'.repeat(player.ammo)+'○'.repeat(5-player.ammo);
-  $('bShoot').style.setProperty('--p',Math.min(1,player.charge)*100+'%');
+  $('bAtk').style.setProperty('--p',Math.min(1,player.charge)*100+'%');
+  const near=player.pos.distanceTo(enemy.pos)<MELEE;$('bAtk').classList.toggle('sword',near);$('atkKind').textContent=near?'ソード':'ビーム';
+  if(popT>0){popT-=1/60;const pp=$('pop');center(enemy,tmp2).project(camera);pp.style.display='block';pp.style.transform=`translate(${(tmp2.x+1)/2*innerWidth}px,${(1-tmp2.y)/2*innerHeight-90-(1.1-popT)*40}px) translateX(-50%)`;pp.style.opacity=Math.min(1,popT*3)}else $('pop').style.display='none';
   const play=game.phase==='play'||game.phase==='ready';
   center(enemy,tmp).project(camera);
   if(play&&!enemy.dead&&tmp.z<1){const x=(tmp.x+1)/2*innerWidth,y=(1-tmp.y)/2*innerHeight;
     lock.style.display=chance.style.display='block';lock.style.transform=chance.style.transform=`translate(${x}px,${y}px)`;
     chance.style.transform=`translate(${x}px,${y}px) translate(-50%,-100%)`;
     const d=player.pos.distanceTo(enemy.pos);lock.classList.toggle('red',d<RED);
-    lockTxt.textContent=d<MELEE?'きりこめる！':d<RED?'ビームが おいかける':'とおい';
+    lockTxt.textContent=d<MELEE?'ソードの きょり！':d<RED?'ビームが すこし おいかける':'とおい';
     chance.style.display=(enemy.lag>0||(enemy.st==='down'&&enemy.stT<.6))&&enemy.lag>0?'block':'none';
   }else{lock.style.display='none';chance.style.display='none'}
   warn.style.display=play&&bullets.some(b=>b.t===player&&b.hom>0)?'block':'none';
 }
 
 // ---------- flow ----------
-function reset(){
-  const D=DIFF[game.diff];
+function reset(keepHp){
+  const S=STAGES[game.stage];showEnemy(game.stage);$('enName').textContent=S.name+' ・ '+S.en;
+  const php=keepHp?Math.min(600,player.hp+300):600;
   for(const b of bullets)scene.remove(b.m);bullets.length=0;
-  for(const[e,z,hp]of[[player,24,600],[enemy,-24,D.hp]]){Object.assign(e,{vy:0,yaw:z>0?Math.PI:0,hp,max:hp,boost:100,ground:true,air:0,lag:0,over:false,st:'n',stT:0,inv:0,ammo:5,rl:0,cd:0,charge:0,dead:false,deadT:0,boom2:false});e.pos.set(0,0,z);e.vh.set(0,0,0);e.r.saber.visible=false;e.r.body.rotation.set(0,0,0)}
+  for(const[e,z,hp,mx]of[[player,24,php,600],[enemy,-24,S.hp,S.hp]]){Object.assign(e,{vy:0,yaw:z>0?Math.PI:0,hp,max:mx,boost:100,ground:true,air:0,lag:0,over:false,st:'n',stT:0,inv:0,ammo:5,rl:0,cd:0,charge:0,dead:false,deadT:0,boom2:false});e.pos.set(0,0,z);e.vh.set(0,0,0);e.r.saber.visible=false;e.r.body.rotation.set(0,0,0)}
   Object.assign(ai,{t:0,mode:'walk',shotT:2.5,meleeT:4,wasB:false});
   camBack.set(0,0,1);camera.position.set(0,7,37);camLook.set(0,3,0);
 }
-function start(diff){initAudio();if(diff)game.diff=diff;reset();$('title').style.display='none';$('result').style.display='none';$('ctrl').style.display='block';$('hud').style.display='block';$('stickHint').style.display='grid';
-  game.phase='ready';game.rt=1.6;game.time=0;tipShown=false;}
-function showResult(){game.phase='result';$('ctrl').style.display='none';$('hud').style.display='none';$('resTxt').textContent=game.win?'かち！':'まけ…';
+function start(diff,stage=0,keepHp=false){initAudio();if(diff)game.diff=diff;game.stage=stage;if(!keepHp)game.time=0;reset(keepHp);$('title').style.display='none';$('result').style.display='none';$('ctrl').style.display='block';$('hud').style.display='block';$('stickHint').style.display='grid';
+  game.phase='ready';game.rt=2;tipShown=game.stage>0;}
+function showResult(){
+  if(game.win&&game.stage<STAGES.length-1){start(null,game.stage+1,true);return}
+  game.phase='result';$('ctrl').style.display='none';$('hud').style.display='none';$('resTxt').textContent=game.win?'ぜんステージ クリア！':'まけ…';$('retry').style.display=game.win?'none':'';
   $('resTxt').style.textShadow=game.win?'0 0 20px #3ef0ff,0 0 50px #0a6cff':'0 0 20px #ff3b5c';
-  $('resSub').textContent=`${DIFF[game.diff].name} ・ ${Math.round(game.time)}びょう`+(game.win?'':' ・ てきが おりてきた ところを ねらおう');$('result').style.display='grid'}
+  $('resSub').textContent=`${DIFF[game.diff].name} ・ ${STAGES[game.stage].name} ・ ${Math.round(game.time)}びょう`+(game.win?'':' ・ ちかづいて ソードで ねらおう');$('result').style.display='grid'}
 $('goEasy').onclick=()=>start('easy');$('goNorm').onclick=()=>start('norm');
-$('again').onclick=()=>start();$('toTitle').onclick=()=>{$('result').style.display='none';$('title').style.display='grid';game.phase='title';reset()};
+$('again').onclick=()=>start(null,0);$('retry').onclick=()=>start(null,game.stage);$('toTitle').onclick=()=>{$('result').style.display='none';$('title').style.display='grid';game.phase='title';reset()};
 
 function step(dt){
   game.t+=dt;
@@ -556,8 +604,8 @@ function step(dt){
   const tp=$('tip');tp.style.display=(game.phase==='play'&&game.time<9&&!tipShown)?'block':'none';if(game.time>=9||(btn.b.d&&game.time>1))tipShown=tipShown||game.time>=9;
   hud();clearEdges();
   const c=$('center');
-  if(game.phase==='ready'){game.rt-=dt;c.textContent=game.rt>.5?'よーい…':'スタート！';if(game.rt<=0){game.phase='play';sfx('go')}}
-  else if(game.phase==='end'){c.textContent=game.win?'げきは！':'やられた…';game.et-=dt;if(game.et<=0){c.textContent='';showResult()}}
+  if(game.phase==='ready'){game.rt-=dt;c.textContent=game.rt>1.1?STAGES[game.stage].name:game.rt>.5?'よーい…':'スタート！';if(game.rt<=0){game.phase='play';sfx('go')}}
+  else if(game.phase==='end'){c.textContent=game.win?(game.stage<STAGES.length-1?'ステージ クリア！':'げきは！'):'やられた…';game.et-=dt;if(game.et<=0){c.textContent='';showResult()}}
   else if(game.phase==='play'&&game.time<.6)c.textContent='スタート！';
   else c.textContent='';
   ring.material.color.setHSL(.52,1,.5+.1*Math.sin(game.t*2)).multiplyScalar(2.2);
@@ -565,8 +613,8 @@ function step(dt){
 function render(){composer.render()}
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
 
-reset();
-window.__g={game,player,enemy,step,render,start,btn,stick,press,release,bullets};
+game.stage=0;reset();
+window.__g={STAGES,game,player,enemy,step,render,start,btn,stick,press,release,bullets};
 if(!window.__TEST){let last=performance.now();const loop=now=>{requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);render()};requestAnimationFrame(loop)}
 </script>
 </body>
